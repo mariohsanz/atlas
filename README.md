@@ -1,4 +1,4 @@
-# Music Atlas v0.2 — prototipo personal
+# Music Atlas v0.3 — prototipo personal
 
 PWA estática sin dependencias externas, sin servidor ni envío de datos. JavaScript modular nativo, IndexedDB y CSS. No necesita npm.
 
@@ -13,3 +13,6 @@ Importa uno o varios JSON del historial ampliado o básico. Se excluyen eventos 
 
 ## Estado
 General, rankings, evolución anual/mensual, hábitos, descubrimientos e historial; fichas sencillas. Atlas de géneros, red radial, rankings animados y enriquecimiento externo pendientes. Sin validación con exportación real todavía. No subir datos personales a GitHub.
+
+## v0.3
+Demostración reproducible: `python generate-demo.py` genera `demo-history.json` (19.335 eventos ficticios, 2021–2026). Los géneros son etiquetas simuladas añadidas al esquema Spotify, no campos de la exportación oficial. El modo demo permanece separado del historial personal. Evolución: top 8 global del periodo filtrado, líneas por mes/año, acumulado, posición relativa y cuota dentro del top 8; selector de periodo para ranking de artistas. Meses sin eventos se dibujan como cero observado, no como cobertura garantizada. Integridad: recuento por procedencia y fecha sugerida de revisión, sin notificaciones ni sincronización automática. El modelo admite etiqueta de procedencia, pero no importación nativa de scrobbles sin duración ni reconciliación entre fuentes. Pruebas de sintaxis y motor con el JSON sintético realizadas; navegador de prueba bloqueó acceso local, interfaz no validada de extremo a extremo.
