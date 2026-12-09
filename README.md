@@ -16,3 +16,13 @@ General, rankings, evolución anual/mensual, hábitos, descubrimientos e histori
 
 ## v0.3
 Demostración reproducible: `python generate-demo.py` genera `demo-history.json` (19.335 eventos ficticios, 2021–2026). Los géneros son etiquetas simuladas añadidas al esquema Spotify, no campos de la exportación oficial. El modo demo permanece separado del historial personal. Evolución: top 8 global del periodo filtrado, líneas por mes/año, acumulado, posición relativa y cuota dentro del top 8; selector de periodo para ranking de artistas. Meses sin eventos se dibujan como cero observado, no como cobertura garantizada. Integridad: recuento por procedencia y fecha sugerida de revisión, sin notificaciones ni sincronización automática. El modelo admite etiqueta de procedencia, pero no importación nativa de scrobbles sin duración ni reconciliación entre fuentes. Pruebas de sintaxis y motor con el JSON sintético realizadas; navegador de prueba bloqueó acceso local, interfaz no validada de extremo a extremo.
+
+## v0.3.2 — Archivo azul 8-bit
+
+Navegación por carpetas, ajustes en la cabecera, métricas explícitas y tooltips al pasar el cursor (toque en móviles). El resumen incluye un árbol radial calculado con los datos filtrados y accesos a rankings. La taxonomía de la demo es sintética: género → artista → álbum → canción; no representa influencias históricas. Los géneros del historial real sin enriquecer se muestran como Sin clasificar.
+
+Para probar: `python -m http.server 8000` desde esta carpeta. Abrir http://localhost:8000, Cargar demostración. Si actualizas GitHub Pages, sustituye todos los archivos, sin borrar datos locales del navegador. La base IndexedDB conserva su nombre y esquema anterior.
+
+Imágenes: Ajustes → Permitir imágenes externas. Las consultas transmiten nombres de artistas/álbumes, no fechas ni contadores de escucha. Wikipedia/Wikimedia para los 12 artistas conocidos de la demo, MusicBrainz y Cover Art Archive para portadas mediante coincidencia exacta. La carga es bajo demanda, con caché de sesión y espera entre consultas; los proveedores pueden devolver errores o no disponer de imagen. Los enlaces de imagen permiten consultar la fuente y atribución. No se distribuyen copias de portadas. Para un lanzamiento público habrá que revisar permisos de reproducción. Perfil local informativo; idioma inglés aún no implementado.
+
+Pruebas: `node --experimental-default-type=module test.mjs`. La validación visual en Chromium no pudo ejecutarse por política de navegación del entorno de pruebas; tampoco se ha verificado la respuesta real de proveedores de imágenes.
