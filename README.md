@@ -1,31 +1,11 @@
-# Music Atlas v0.3 — prototipo personal
+# ATLAS / 0.3.5 — Underground Archive
 
-PWA estática sin dependencias externas, sin servidor ni envío de datos. JavaScript modular nativo, IndexedDB y CSS. No necesita npm.
+Complete static web app, no build step or external JS libraries. Upload all files inside this directory to the root of your GitHub Pages repository (including tracklists.js, core.js, and evolution.js). Keep the same origin and path to retain the local IndexedDB library. The application stores history locally; it does not upload history to GitHub. Export a backup from Settings before replacing files if you have personal data.
 
-## Probar en Windows
-Desde esta carpeta: `python -m http.server 8000`. Abre http://localhost:8000 y pulsa «Cargar demostración». No abras index.html mediante doble clic (los módulos y service workers necesitan un servidor).
+Run `python -m http.server 8000` and open `http://localhost:8000`. Load the synthetic demo from Settings; it contains 19,335 fictitious events. All visualizations are computed from the current dataset and filters.
 
-## Publicar en GitHub Pages
-Crea un repositorio music-atlas, sube el contenido de esta carpeta a la raíz de main (solo código, nunca historial personal). Settings → Pages → Deploy from a branch → main / (root). Abre la URL que GitHub muestre. Para instalar, utiliza la opción de instalación del navegador si está disponible.
+This release replaces the pixel UI with an editorial concrete-grey, charcoal and red-orange design. The atlas is a temporary static, data-driven radial diagram with tooltips; animated navigation is deliberately paused. Album tracklists and images are optional external lookups and may fail, differ by edition, or be unavailable. The image toggle is off by default; only the names used for lookups are sent externally. The language switch and profile remain local placeholders. No scrobbling or social backend is implemented.
 
-## Datos
-Importa uno o varios JSON del historial ampliado o básico. Se excluyen eventos sin artista/canción (incluidos podcasts), se descartan campos privados como IP, y se deduplican por fecha, identificador o metadatos, tiempo y plataforma. La deduplicación es heurística, no un ID oficial de evento. Importar historial real reemplaza la demostración. Una escucha se define provisionalmente como un evento de ≥30 segundos; el tiempo incluye todos los eventos musicales. Fechas agrupadas en Europe/Madrid según hora de finalización. Canciones agrupadas por artista y nombre, álbumes por artista y título; pueden fusionarse versiones homónimas. Exporta una copia antes de borrar datos o cambiar de dominio. El almacenamiento local puede eliminarse por ajustes del navegador. La copia contiene datos normalizados, no todos los campos originales.
+All application modules use the 0.3.5 version key. The service worker prefers the network for navigation and has an offline fallback. If an old worker still serves previous content, use the update button or perform a hard refresh after deployment. Do not clear site data unless you have a backup.
 
-## Estado
-General, rankings, evolución anual/mensual, hábitos, descubrimientos e historial; fichas sencillas. Atlas de géneros, red radial, rankings animados y enriquecimiento externo pendientes. Sin validación con exportación real todavía. No subir datos personales a GitHub.
-
-## v0.3
-Demostración reproducible: `python generate-demo.py` genera `demo-history.json` (19.335 eventos ficticios, 2021–2026). Los géneros son etiquetas simuladas añadidas al esquema Spotify, no campos de la exportación oficial. El modo demo permanece separado del historial personal. Evolución: top 8 global del periodo filtrado, líneas por mes/año, acumulado, posición relativa y cuota dentro del top 8; selector de periodo para ranking de artistas. Meses sin eventos se dibujan como cero observado, no como cobertura garantizada. Integridad: recuento por procedencia y fecha sugerida de revisión, sin notificaciones ni sincronización automática. El modelo admite etiqueta de procedencia, pero no importación nativa de scrobbles sin duración ni reconciliación entre fuentes. Pruebas de sintaxis y motor con el JSON sintético realizadas; navegador de prueba bloqueó acceso local, interfaz no validada de extremo a extremo.
-
-## v0.3.2 — Archivo azul 8-bit
-
-Navegación por carpetas, ajustes en la cabecera, métricas explícitas y tooltips al pasar el cursor (toque en móviles). El resumen incluye un árbol radial calculado con los datos filtrados y accesos a rankings. La taxonomía de la demo es sintética: género → artista → álbum → canción; no representa influencias históricas. Los géneros del historial real sin enriquecer se muestran como Sin clasificar.
-
-Para probar: `python -m http.server 8000` desde esta carpeta. Abrir http://localhost:8000, Cargar demostración. Si actualizas GitHub Pages, sustituye todos los archivos, sin borrar datos locales del navegador. La base IndexedDB conserva su nombre y esquema anterior.
-
-Imágenes: Ajustes → Permitir imágenes externas. Las consultas transmiten nombres de artistas/álbumes, no fechas ni contadores de escucha. Wikipedia/Wikimedia para los 12 artistas conocidos de la demo, MusicBrainz y Cover Art Archive para portadas mediante coincidencia exacta. La carga es bajo demanda, con caché de sesión y espera entre consultas; los proveedores pueden devolver errores o no disponer de imagen. Los enlaces de imagen permiten consultar la fuente y atribución. No se distribuyen copias de portadas. Para un lanzamiento público habrá que revisar permisos de reproducción. Perfil local informativo; idioma inglés aún no implementado.
-
-Pruebas: `node --experimental-default-type=module test.mjs`. La validación visual en Chromium no pudo ejecutarse por política de navegación del entorno de pruebas; tampoco se ha verificado la respuesta real de proveedores de imágenes.
-
-## v0.3.3 — Estabilidad
-Recursos CSS y módulos JS versionados, caché offline por versión y comprobación del service worker al abrir, recuperar el foco y cada cinco minutos mientras la aplicación está abierta. Si existe una actualización preparada, aparece «Actualizar» en la cabecera; al pulsar se activa y recarga. IndexedDB y el historial permanecen intactos. Para la transición desde versiones antiguas puede ser necesario recargar una vez con Ctrl+Shift+R. No se modifica la geometría del atlas. Rankings sin tooltip redundante; tooltips informativos dentro de la capa del diálogo; cierre mediante ×. Pruebas del motor y sintaxis realizadas; falta validar la actualización entre versiones y la interfaz en GitHub Pages.
+`node test.mjs` runs dataset and analytics checks (Node 22 or newer).

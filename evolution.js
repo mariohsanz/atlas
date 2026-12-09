@@ -1,4 +1,4 @@
-import {group} from './core.js?v=0.3.4.1';
+import {group} from './core.js?v=0.3.5';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const colors=['#2455a5','#4296d3','#a87832','#795ab3','#bd626d','#258b96','#6c9342','#9c76b7'];
 export function periods(rows,day,unit){if(!rows.length)return [];const dates=rows.map(r=>day(r.ts)).sort(),first=dates[0],last=dates.at(-1),out=[];let y=+first.slice(0,4),m=unit==='year'?1:+first.slice(5,7);while(true){const key=unit==='year'?String(y):`${y}-${String(m).padStart(2,'0')}`;if(key>last.slice(0,key.length))break;out.push(key);if(unit==='year'||m===12){y++;m=1}else m++;}return out;}
