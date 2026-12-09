@@ -1,4 +1,4 @@
-const CACHE='music-atlas-v034-atlas2';
+const CACHE='music-atlas-v034-atlas3-clickfix';
 const FILES=['./index.html','./style.css?v=0.3.4','./app.js?v=0.3.4','./core.js?v=0.3.4','./evolution.js?v=0.3.4','./atlas.js?v=0.3.4','./images.js?v=0.3.4','./tracklists.js?v=0.3.4','./demo-history.json','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(url=>new Request(url,{cache:'reload'}))))));
 self.addEventListener('message',e=>{if(e.data?.type==='SKIP_WAITING')self.skipWaiting()});

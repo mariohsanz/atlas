@@ -30,7 +30,7 @@ const css=`<style>
 .atlas-shell .atlas-controls span,.atlas-shell .atlas-caption{color:#b4c6df;font-size:11px;overflow-wrap:anywhere}
 .atlas-shell .atlas-children{max-height:160px;overflow:auto;padding:2px}
 .atlas-shell .atlas-node{outline:none;cursor:pointer}
-.atlas-shell .atlas-node .atlas-hit{stroke:none!important;fill:transparent!important}
+.atlas-shell .atlas-node .atlas-hit{stroke:none!important;fill:transparent!important;pointer-events:all}
 .atlas-shell .atlas-node:hover .atlas-gem,.atlas-shell .atlas-node:focus-visible .atlas-gem{stroke:#fff!important;stroke-width:1.6!important}
 .atlas-shell .atlas-dim{opacity:.045;pointer-events:none;transition:opacity 320ms ease}
 .atlas-shell .atlas-bright{opacity:1;transition:opacity 320ms ease}
@@ -60,24 +60,17 @@ export function atlas(rows,metric,focus='root'){
  let paths='';for(const l of layers){for(const q of rails){paths+=`<path class="atlas-rail ${q.cls}" d="${q.d}" fill="none" stroke="${l.stroke(q)}" stroke-width="${num(q.w*l.mul)}" stroke-linecap="${l.dash?'butt':'round'}" stroke-linejoin="round" ${l.dash?`stroke-opacity=".72" stroke-dasharray="${num(q.w*1.35)} ${num(q.w*2.7)} ${num(q.w*.45)} ${num(q.w*1.9)}"`:''}/>`;}}
  // Organic liquid highlights: a tapered, undulating ribbon, static and contained in the channel.
  for(const q of rails){if(!q.geom)continue;const [r,a,b,d]=q.geom,isArc=d===undefined,len=isArc?r*(b-a):Math.abs(b-r);if(len<2)continue;const steps=Math.max(5,Math.min(180,Math.ceil(len/Math.max(1.2,q.w*.18))));const left=[],right=[];const phase=(q.n.name.length%9)*.71;for(let i=0;i<=steps;i++){const t=i/steps,u=t*len/Math.max(9,q.w*3.2);const offset=q.w*.22*Math.sin(u*2.7+phase);const half=q.w*(.035+.13*Math.pow(.5+.5*Math.sin(u*4.3+phase),3))*Math.min(1,t*12,(1-t)*12);const ang=isArc?a+(b-a)*t:a,rad=isArc?r:r+(b-r)*t;const base=pt(rad,ang),nx=isArc?Math.cos(ang):-Math.sin(ang),ny=isArc?Math.sin(ang):Math.cos(ang);left.push([base[0]+nx*(offset-half),base[1]+ny*(offset-half)]);right.push([base[0]+nx*(offset+half),base[1]+ny*(offset+half)]);}paths+=`<path class="atlas-rail ${q.cls}" d="M ${left.map(xy).join(' L ')} L ${right.reverse().map(xy).join(' L ')} Z" fill="${shade(q.n,39)}" opacity=".8"/>`;}
- for(const n of all){const [x,y]=pt(rr(n),n.a),s=sizes[n.depth],tip=`${n.name} · ${fmt(n,metric)} · ${['','Género','Subgénero','Subsubgénero','Artista','Álbum'][n.depth]}`,active=focusIds.has(n.id),attrs=`data-atlas-id="${esc(n.id)}" data-tip="${esc(tip)}" ${n.depth===5?`data-album="${esc(JSON.stringify([n.artist,n.name]))}"`:''}`;dots+=`<g class="atlas-node ${state(n)}" tabindex="${active?0:-1}" role="button" aria-label="${esc(tip)}" ${attrs} transform="translate(${num(x)} ${num(y)})"><rect x="${-s*.68}" y="${-s*.68}" width="${s*1.36}" height="${s*1.36}" fill="#343647"/><rect x="${-s*.57}" y="${-s*.57}" width="${s*1.14}" height="${s*1.14}" fill="#b7bac5"/><rect x="${-s*.43}" y="${-s*.43}" width="${s*.86}" height="${s*.86}" fill="#434652"/><rect class="atlas-gem" x="${-s*.34}" y="${-s*.34}" width="${s*.68}" height="${s*.68}" fill="${shade(n,7)}"/><path d="M ${-s*.23} ${s*.1} V ${-s*.23} H ${s*.1}" stroke="${shade(n,37)}" stroke-width="${s*.13}" fill="none"/><circle class="atlas-hit" r="${Math.max(s*.75,3.2)}" fill="transparent"/></g>`;if(global&&n.depth===1){const [tx,ty]=pt(rr(n)-28,n.a);labels+=`<text class="atlas-label" x="${num(tx)}" y="${num(ty)}" text-anchor="middle" dominant-baseline="central">${esc(n.name)}</text>`;}}
+ for(const n of all){const [x,y]=pt(rr(n),n.a),s=sizes[n.depth],tip=`${n.name} · ${fmt(n,metric)} · ${['','Género','Subgénero','Subsubgénero','Artista','Álbum'][n.depth]}`,active=focusIds.has(n.id),attrs=`data-atlas-id="${esc(n.id)}" data-tip="${esc(tip)}" ${n.depth===5?`data-album="${esc(JSON.stringify([n.artist,n.name]))}"`:''}`;dots+=`<g class="atlas-node ${state(n)}" tabindex="${active?0:-1}" role="button" aria-label="${esc(tip)}" ${attrs} transform="translate(${num(x)} ${num(y)})"><rect x="${-s*.68}" y="${-s*.68}" width="${s*1.36}" height="${s*1.36}" fill="#343647"/><rect x="${-s*.57}" y="${-s*.57}" width="${s*1.14}" height="${s*1.14}" fill="#b7bac5"/><rect x="${-s*.43}" y="${-s*.43}" width="${s*.86}" height="${s*.86}" fill="#434652"/><rect class="atlas-gem" x="${-s*.34}" y="${-s*.34}" width="${s*.68}" height="${s*.68}" fill="${shade(n,7)}"/><path d="M ${-s*.23} ${s*.1} V ${-s*.23} H ${s*.1}" stroke="${shade(n,37)}" stroke-width="${s*.13}" fill="none"/><circle class="atlas-hit" r="${Math.max(s*.95,6)}" fill="transparent"/></g>`;if(global&&n.depth===1){const [tx,ty]=pt(rr(n)-28,n.a);labels+=`<text class="atlas-label" x="${num(tx)}" y="${num(ty)}" text-anchor="middle" dominant-baseline="central">${esc(n.name)}</text>`;}}
  const ancestors=[];for(let n=f;n&&n!==root;n=n.parent)ancestors.unshift(n);
  const button=n=>`<button data-atlas-id="${esc(n.id)}" ${n.depth===5?`data-album="${esc(JSON.stringify([n.artist,n.name]))}"`:''}>${esc(n.name)} · ${esc(fmt(n,metric))}</button>`;
  const box=camera(f,root).map(num).join(' ');
  return `${css}<div class="atlas-shell" data-atlas-focus="${esc(f.id)}"><div class="atlas-controls"><button data-atlas-id="root" ${global?'disabled':''}>Vista global</button>${!global?`<button data-atlas-id="${esc(f.parent.id)}">← Atrás</button>`:''}<span>${ancestors.map(n=>`<button data-atlas-id="${esc(n.id)}" ${n===f?'disabled':''}>${esc(n.name)}</button>`).join(' / ')||'Biblioteca completa'}</span></div><svg class="radial-atlas" xmlns="http://www.w3.org/2000/svg" viewBox="${box}" data-camera="${box}" aria-label="Atlas musical interactivo"><defs>${defs.join('')}</defs>${paths}${dots}${labels}</svg>${global?`<div class="atlas-legend">${genres.map(n=>`<button data-atlas-id="${esc(n.id)}"><i style="background:${shade(n)}"></i>${esc(n.name)}</button>`).join('')}</div>`:`<div class="atlas-focus-title">${esc(f.name)} · ${esc(fmt(f,metric))}</div><div class="atlas-children">${f.children.map(button).join('')}</div>`}<p class="atlas-caption">Selecciona un nodo para acercarte · Álbumes: abrir ficha · Cinco alturas fijas · Taxonomía provisional</p></div>`;
 }
-// Hook into the existing app's delegated click. app.js still owns navigation,
-// filters, modal and IndexedDB. Capture the old camera, let its normal render
-// finish synchronously, then animate the new SVG between the two cameras.
-if(typeof document!=='undefined'){
- document.addEventListener('click',event=>{
-  const target=event.target.closest?.('[data-atlas-id]'),shell=target?.closest('.atlas-shell');
-  if(!shell||target.disabled||target.dataset.album||target.dataset.atlasId===shell.dataset.atlasFocus)return;
-  const old=shell.querySelector('svg.radial-atlas');if(!old)return;
-  const start=old.getAttribute('viewBox').split(/\s+/).map(Number);
-  queueMicrotask(()=>{
-   const fresh=document.querySelector('#content .atlas-shell svg.radial-atlas');if(!fresh||fresh===old)return;
-   const finish=fresh.dataset.camera.split(/\s+/).map(Number);
+// Navigation is invoked explicitly after the app has rendered the selected branch.
+export function animateAtlas(oldBox,fresh){
+ if(!fresh||!oldBox)return;
+ const start=oldBox.split(/\s+/).map(Number);
+ const finish=fresh.dataset.camera.split(/\s+/).map(Number);
    if(matchMedia('(prefers-reduced-motion: reduce)').matches||start.some(x=>!Number.isFinite(x)))return;
    if(start.every((v,i)=>Math.abs(v-finish[i])<.01))return;
    const forward=finish[2]<start[2];const dim=[...fresh.querySelectorAll('.atlas-dim')];
@@ -86,6 +79,5 @@ if(typeof document!=='undefined'){
    fresh.setAttribute('viewBox',start.join(' '));const t0=performance.now(),duration=540;
    function frame(now){if(!fresh.isConnected)return;const t=clamp((now-t0)/duration,0,1),e=t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;const w=Math.exp(Math.log(start[2])*(1-e)+Math.log(finish[2])*e);const cx=(start[0]+start[2]/2)*(1-e)+(finish[0]+finish[2]/2)*e,cy=(start[1]+start[3]/2)*(1-e)+(finish[1]+finish[3]/2)*e;fresh.setAttribute('viewBox',`${cx-w/2} ${cy-w/2} ${w} ${w}`);if(forward){const o=.7*(1-clamp((t-.25)/.65,0,1))+.045*clamp((t-.25)/.65,0,1);dim.forEach(el=>el.style.opacity=String(o));}if(t<1)requestAnimationFrame(frame);else{fresh.setAttribute('viewBox',fresh.dataset.camera);dim.forEach(el=>{el.style.removeProperty('opacity');el.style.removeProperty('transition');});}}
    requestAnimationFrame(frame);
-  });
- },true);
+
 }
