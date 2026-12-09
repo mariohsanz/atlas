@@ -1,8 +1,8 @@
-import {tracklist} from './tracklists.js?v=0.3.4';
-import {atlas,animateAtlas} from './atlas.js?v=0.3.4';
-import {hydrateImages} from './images.js?v=0.3.4';
-import {timeline,plot,periods} from './evolution.js?v=0.3.4';
-import {normalize,key,group,trackKey,albumKey,demo} from './core.js?v=0.3.4';
+import {tracklist} from './tracklists.js?v=0.3.4.1';
+import {atlas,animateAtlas} from './atlas.js?v=0.3.4.1';
+import {hydrateImages} from './images.js?v=0.3.4.1';
+import {timeline,plot,periods} from './evolution.js?v=0.3.4.1';
+import {normalize,key,group,trackKey,albumKey,demo} from './core.js?v=0.3.4.1';
 const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tabs=['General','Artistas','Canciones','Álbumes','Evolución temporal','Hábitos','Explorador','Géneros','Atlas musical','Integridad'];let evoUnit='month',evoKind='line',evoDimension='artist',evoIndex=-1;let atlasFocus="root";let tab='General',rows=[],mode='empty',db,shown=[];const nf=new Intl.NumberFormat('es-ES'),hours=n=>`${nf.format(Math.round(n/360000)/10)} h`,value=(r,m)=>m==='ms'?hours(r.ms):nf.format(r[m])+' '+(m==='plays'?'escuchas':'eventos');const dayFmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'}), dayCache=new Map();const localDay=t=>{if(!dayCache.has(t))dayCache.set(t,dayFmt.format(new Date(t)));return dayCache.get(t);};const label=n=>{try{const [a,b]=JSON.parse(n);return [b,a]}catch{return [n,'']}};
 function openDB(){return new Promise((resolve,reject)=>{const q=indexedDB.open('music-atlas',1);q.onupgradeneeded=()=>q.result.createObjectStore('state');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});}function load(){return new Promise((resolve,reject)=>{const q=db.transaction('state').objectStore('state').get('library');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});}function save(next,nextMode){return new Promise((resolve,reject)=>{const t=db.transaction('state','readwrite');t.objectStore('state').put({rows:next,mode:nextMode},'library');t.oncomplete=resolve;t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error);});}
