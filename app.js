@@ -1,8 +1,8 @@
-import {connectSpotify,disconnectSpotify,finishSpotify,spotifyConnected,spotifyStatus,setCatalogContext} from './spotify.js?v=0.3.8.3';
+import {connectSpotify,disconnectSpotify,finishSpotify,spotifyConnected,spotifyStatus,setCatalogContext} from './spotify.js?v=0.3.8.4';
 import {mountScrollbars} from './scrollbars.js?v=0.3.7';
-import {tracklist} from './tracklists.js?v=0.3.8.3';
+import {tracklist} from './tracklists.js?v=0.3.8.4';
 import {atlas} from './atlas.js?v=0.3.7';
-import {hydrateImages} from './images.js?v=0.3.8.3';
+import {hydrateImages} from './images.js?v=0.3.8.4';
 import {timeline,plot,periods} from './evolution.js?v=0.3.7';
 import {normalize,key,group,trackKey,albumKey,demo,migrateDemoRow} from './core.js?v=0.3.8.1';
 const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -49,3 +49,5 @@ function albumDetail(name){
  d.querySelector('.dialog-close').onclick=()=>d.close();d.addEventListener('close',()=>{hideTip();if(tip.parentNode===d)document.body.append(tip);d.remove()});hideTip();document.body.append(d);d.showModal();mountScrollbars(d);hydrateImages(d);
  (async()=>{const list=d.querySelector('.album-list');try{const info=await tracklist(artist,album,{demo:mode==='demo',external:localStorage.getItem('atlas-images')==='yes'});if(!d.isConnected||!d.open)return;if(!info.tracks.length)throw Error('Edición sin pistas');const titles=new Map();for(const t of info.tracks)titles.set(norm(t.title),(titles.get(norm(t.title))||0)+1);const matched=new Set();const tracks=info.tracks.map(t=>{const k=norm(t.title),c=counts.find(x=>norm(x.name)===k);if(titles.get(k)!==1)return {...t,plays:null};if(c)matched.add(c.name);return {...t,plays:c?.plays??0};});const unmatched=recorded.filter(c=>!matched.has(c.title));d.querySelector('.album-year').textContent=info.date?'· '+info.date.slice(0,4):'';list.innerHTML=`<p>Edición ${esc(info.source)}${info.title?' · '+esc(info.title):''} · <a href="${esc(info.url)}" target="_blank" rel="noopener noreferrer">Fuente</a></p>${table(tracks)}${unmatched.length?'<p>Escuchas registradas sin coincidencia única en esta edición:</p>'+table(unmatched):''}<p class="muted">0 = ninguna escucha registrada de al menos 30 s en el periodo seleccionado. — = coincidencia ambigua o dato no disponible. El historial puede ser incompleto.</p>`;}catch(e){if(d.isConnected&&d.open)list.innerHTML=`<p>Tracklist completo no disponible · ${esc(e.message||'Error de consulta')}. Mostrando canciones registradas.</p>${table(recorded)}`;}})();
 }
+
+$('fanartSave').onclick=()=>{const key=$('fanartKey').value.trim();if(key)sessionStorage.setItem('atlas-fanart-key',key);else sessionStorage.removeItem('atlas-fanart-key');$('fanartKey').value='';render();};

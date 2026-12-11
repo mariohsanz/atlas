@@ -1,16 +1,26 @@
-import {spotifyImage,spotifyConnected,spotifyPerformance} from './spotify.js?v=0.3.8.3';
+import {spotifyImage,spotifyConnected,spotifyPerformance,spotifyBlocked} from './spotify.js?v=0.3.8.4';
 const wiki={'Radiohead':'Radiohead','Queens of the Stone Age':'Queens_of_the_Stone_Age','Arctic Monkeys':'Arctic_Monkeys','Pink Floyd':'Pink_Floyd','Nirvana':'Nirvana_(band)','Soundgarden':'Soundgarden','Massive Attack':'Massive_Attack','Portishead':'Portishead_(band)','Miles Davis':'Miles_Davis','Daft Punk':'Daft_Punk','Tool':'Tool_(band)','Kyuss':'Kyuss'};
 const clean=s=>s.replace(/["\\]/g,' ');
-async function fallback(artist,album){if(!album){const p=wiki[artist]||artist;const u=new URL('https://en.wikipedia.org/w/api.php');u.search=new URLSearchParams({action:'query',titles:p,redirects:'1',prop:'pageimages|pageprops|description',piprop:'thumbnail|name',pithumbsize:'100',format:'json',origin:'*',pilicense:'free'});const j=await (await fetch(u,{signal:AbortSignal.timeout(8000)})).json();const page=Object.values(j.query.pages)[0];return page.thumbnail&&!page.pageprops?.disambiguation&&(wiki[artist]||/band|music|singer|rapper|musician|DJ|record producer|guitarist|composer|vocalist|hip hop|rock group/i.test(page.description||''))?{url:page.thumbnail.source,credit:'https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(page.pageimage)}:null;}
-const u=new URL('https://musicbrainz.org/ws/2/release-group/');u.search=new URLSearchParams({query:`releasegroup:"${clean(album)}" AND artist:"${clean(artist)}"`,fmt:'json',limit:'5'});const j=await (await fetch(u,{signal:AbortSignal.timeout(8000)})).json();const g=j['release-groups']?.find(x=>x.title.toLowerCase()===album.toLowerCase()&&x['artist-credit']?.some(a=>a.name.toLowerCase()===artist.toLowerCase()));return g?{url:`https://coverartarchive.org/release-group/${g.id}/front-250`,credit:`https://musicbrainz.org/release-group/${g.id}`} :null;}
+const norm=s=>String(s||'').normalize('NFKC').trim().toLowerCase();
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+const lanes=new Map();
+function paced(name,ms,fn){const prev=lanes.get(name)||Promise.resolve();const task=prev.then(fn);lanes.set(name,task.catch(()=>{}).then(()=>pause(ms)));return task;}
+async function json(url){const r=await fetch(url,{signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error('HTTP '+r.status);return r.json();}
+async function mb(path,params){const u=new URL('https://musicbrainz.org/ws/2/'+path);u.search=new URLSearchParams({...params,fmt:'json'});return paced('mb',1100,()=>json(u));}
+async function audioArtist(a){const u=new URL('https://www.theaudiodb.com/api/v1/json/123/search.php');u.searchParams.set('s',a);const j=await paced('audio',2100,()=>json(u));const hits=(j.artists||[]).filter(x=>norm(x.strArtist)===norm(a));if(hits.length!==1)return null;return hits[0];}
+async function fanArtist(a,record){const k=sessionStorage.getItem('atlas-fanart-key');if(!k)return null;let id=record?.strMusicBrainzID;if(!id){const j=await mb('artist/',{query:`artist:"${clean(a)}"`,limit:'10'});const exact=(j.artists||[]).filter(x=>norm(x.name)===norm(a));if(exact.length!==1)return null;id=exact[0].id;}if(!/^[a-f0-9-]{36}$/i.test(id||''))return null;const u=new URL('https://webservice.fanart.tv/v3/music/'+id);u.searchParams.set('api_key',k);const j=await paced('fanart',1100,()=>json(u));const image=(j.artistthumb||[]).sort((a,b)=>Number(b.likes)-Number(a.likes))[0];return image?.url?{url:image.url.replace(/^http:/,'https:'),credit:'https://fanart.tv/artist/'+id+'/',source:'fanart'}:null;}
+async function wikiArtist(artist){const p=wiki[artist]||artist;const u=new URL('https://en.wikipedia.org/w/api.php');u.search=new URLSearchParams({action:'query',titles:p,redirects:'1',prop:'pageimages|pageprops|description',piprop:'thumbnail|name',pithumbsize:'320',format:'json',origin:'*',pilicense:'free'});const j=await json(u);const page=Object.values(j.query.pages)[0];return page.thumbnail&&!page.pageprops?.disambiguation&&(wiki[artist]||/band|music|singer|rapper|musician|DJ|record producer|guitarist|composer|vocalist|hip hop|rock group/i.test(page.description||''))?{url:page.thumbnail.source,credit:'https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(page.pageimage),source:'wikimedia'}:null;}
+async function cover(artist,album){const j=await mb('release-group/',{query:`releasegroup:"${clean(album)}" AND artist:"${clean(artist)}"`,limit:'10'});const hits=(j['release-groups']||[]).filter(x=>norm(x.title)===norm(album)&&x['artist-credit']?.some(a=>norm(a.name)===norm(artist)));if(hits.length!==1)return null;const g=hits[0];return {url:`https://coverartarchive.org/release-group/${g.id}/front-250`,credit:`https://musicbrainz.org/release-group/${g.id}`,source:'coverart',edition:'canonical'};}
+async function fallback(artist,album){if(album)return cover(artist,album);return wikiArtist(artist);}
+async function primaryArtist(artist){let record=null;try{record=await audioArtist(artist);if(record?.strArtistThumb&&/^https:\/\//.test(record.strArtistThumb))return {url:record.strArtistThumb,credit:'https://www.theaudiodb.com/artist/'+encodeURIComponent(record.idArtist),source:'theaudiodb'};}catch{}try{return await fanArtist(artist,record);}catch{return null;}}
 // Metadata only, short-lived, bounded, and never shared with a real-history Spotify lookup.
-const STORAGE='atlas-image-cache-0383',TTL=12*60*60*1000,MAX=384;
+const STORAGE='atlas-image-cache-0384',TTL=12*60*60*1000,MAX=384;
 const metadata=new Map(),negative=new Map();let flushTimer=null;
 const stats={memoryHits:0,persistentHits:0,sharedJobs:0,lookups:0,spotifyLookups:0,fallbackLookups:0,lookupMs:0,imagesLoaded:0,imageMs:0,imageErrors:0};
 function prune(){const now=Date.now();for(const [k,e] of metadata)if(e.until<=now)metadata.delete(k);for(const [k,t] of negative)if(t<=now)negative.delete(k);while(metadata.size>MAX)metadata.delete(metadata.keys().next().value);}
 function flush(){if(flushTimer!==null){clearTimeout(flushTimer);flushTimer=null;}prune();try{localStorage.setItem(STORAGE,JSON.stringify([...metadata].map(([k,e])=>[k,{until:e.until,info:e.info}])));}catch{/* Storage unavailable: in-memory cache still works. */}}
 function saveSoon(){if(flushTimer===null)flushTimer=setTimeout(flush,150);}
-try{for(const [k,e] of JSON.parse(localStorage.getItem(STORAGE)||'[]'))if(typeof k==='string'&&e?.until>Date.now()&&e?.info?.url&&e.info.credit)metadata.set(k,{...e,persisted:true});}catch{}prune();flush();
+try{for(const [k,e] of JSON.parse(localStorage.getItem(STORAGE)||localStorage.getItem('atlas-image-cache-0383')||'[]'))if(typeof k==='string'&&(!k.startsWith('["fallback",')||e.info?.source)&&e?.until>Date.now()&&e?.info?.url&&e.info.credit)metadata.set(k,{...e,persisted:true});}catch{}prune();flush();
 window.addEventListener('pagehide',flush);document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();else {prune();saveSoon();}});
 const key=(sp,a,b)=>JSON.stringify([sp?'spotify':'fallback',a,b]);
 function get(k){const e=metadata.get(k);if(!e)return null;if(e.until<=Date.now()){metadata.delete(k);saveSoon();return null;}stats[e.persisted?'persistentHits':'memoryHits']++;e.persisted=false;metadata.delete(k);metadata.set(k,e);return e.info;}
@@ -34,7 +44,7 @@ function paint(el,j,info){return new Promise(resolve=>{
   stats.imagesLoaded++;stats.imageMs+=performance.now()-start;
   const link=document.createElement('a');link.href=info.credit;link.target='_blank';link.rel='noopener noreferrer';link.title=info.spotify?'Fuente: Spotify · Abrir en Spotify':'Fuente alternativa · Ver atribución';link.append(img);
   if(info.spotify){link.className='spotify-art';const mark=document.createElement('img');mark.className='spotify-mark';mark.alt='Spotify';mark.src='https://developer-assets.spotifycdn.com/images/guidelines/design/icon-framed.svg';mark.onerror=()=>mark.replaceWith(document.createTextNode('Spotify'));const credit=document.createElement('span');credit.className='spotify-credit';credit.append(mark);link.append(credit);}
-  el.replaceChildren(link);el.dataset.imageSource=info.spotify?'spotify':j.b?'musicbrainz':'wikimedia';el.dataset.imageUrl=url;resolve(true);
+  el.replaceChildren(link);el.dataset.imageSource=info.spotify?'spotify':info.source||'wikimedia';el.dataset.imageUrl=url;resolve(true);
  };img.src=url;
 });}
 function position(el){const r=el.getBoundingClientRect(),h=window.innerHeight,w=window.innerWidth,dialog=el.closest('dialog[open]');const distance=Math.max(0,-r.bottom,r.top-h,-r.right,r.left-w);return distance+(dialog? -10000:document.querySelector('dialog[open]')?10000:0);}
@@ -65,8 +75,9 @@ function pump(){
  }
 }
 async function lookup(j){
+ if(!j.b&&localStorage.getItem('atlas-images')==='yes'){const pk=JSON.stringify(['primary-artist',j.a]);const saved=get(pk);if(saved)return saved;if(!(negative.get(pk)>Date.now())){const primary=await primaryArtist(j.a);if(primary){put(pk,primary);return primary;}negative.set(pk,Date.now()+60000);}}
  const hot=get(j.k);if(hot)return hot;
- if(!j.sp||(negative.get(j.k)||0)>Date.now())return null;
+ if(!j.sp||spotifyBlocked()||(negative.get(j.k)||0)>Date.now())return null;
  const start=performance.now();stats.lookups++;stats.spotifyLookups++;
  try{const info=await spotifyImage(j.a,j.b);if(j.epoch===epoch&&useSpotify()){if(info)put(j.k,info);else negative.set(j.k,Date.now()+60000);}return info;}
  catch(e){if(j.epoch===epoch&&!/429|Límite|cuota/i.test(e.message))negative.set(j.k,Date.now()+20000);console.debug('[ATLAS images] Spotify:',e.message);return null;}
@@ -88,7 +99,7 @@ function resetEpoch(){epoch++;for(const j of waiting){finish(j);}waiting.clear()
 document.addEventListener('atlas-spotify-status',()=>{const connected=spotifyConnected();if(connected!==lastConnected){lastConnected=connected;if(!connected)purgeSpotify();resetEpoch();hydrateImages(document);}});
 export function hydrateImages(root){
  const mode=document.body.dataset.spotifyDemo,external=localStorage.getItem('atlas-images')==='yes';
- if(mode!==lastMode||external!==lastExternal){if(lastMode!==null){resetEpoch();if(mode!=='yes')purgeSpotify();if(!external){for(const k of metadata.keys())if(k.startsWith('["fallback",'))metadata.delete(k);flush();}}lastMode=mode;lastExternal=external;}
+ if(mode!==lastMode||external!==lastExternal){if(lastMode!==null){resetEpoch();if(mode!=='yes')purgeSpotify();if(!external){for(const k of metadata.keys())if(k.startsWith('["fallback",')||k.startsWith('["primary-artist",'))metadata.delete(k);flush();}}lastMode=mode;lastExternal=external;}
  for(const el of pending)if(!el.isConnected){observer.unobserve(el);pending.delete(el);}
  if(!enabled())return;
  for(const el of root.querySelectorAll('[data-image-artist]')){

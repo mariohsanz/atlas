@@ -2,7 +2,7 @@
 const CLIENT='88c61b8ca93143338d0682ea712053c1', REDIRECT='https://mariohsanz.github.io/atlas/';
 const KEY='atlas-spotify-session', PENDING='atlas-spotify-pkce';
 let tokens=null, refreshing=null, generation=0, blockedUntil=0, quotaBlocked=false, error='';
-try{const b=JSON.parse(sessionStorage.getItem('atlas-spotify-backoff')||'null');if(b?.until>Date.now()){blockedUntil=b.until;quotaBlocked=!!b.quota;}}catch{}
+try{const b=JSON.parse(localStorage.getItem('atlas-spotify-backoff')||sessionStorage.getItem('atlas-spotify-backoff')||'null');if(b?.until>Date.now()){blockedUntil=b.until;quotaBlocked=!!b.quota;}}catch{}
 try{tokens=JSON.parse(sessionStorage.getItem(KEY)||'null')}catch{}
 const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('');
 const store=t=>{tokens=t;if(t)sessionStorage.setItem(KEY,JSON.stringify(t));else sessionStorage.removeItem(KEY);};
@@ -15,10 +15,12 @@ export async function finishSpotify(){const u=new URL(location.href),code=u.sear
 export function disconnectSpotify(){generation++;store(null);sessionStorage.removeItem(PENDING);error='';refreshing=null;catalogCache.clear();trackCache.clear();searchCache.clear();pumpRequests();notify();}
 async function token(force=false){if(!tokens)throw Error('Spotify desconectado');if(!force&&tokens.expires>Date.now()+60000)return tokens.access_token;if(!refreshing){const g=generation,old=tokens.refresh_token;refreshing=(async()=>{try{if(!old)throw Error('Reconecta Spotify');const t=await exchange({grant_type:'refresh_token',refresh_token:old});if(g!==generation)throw Error('Sesión cerrada');store({...t,refresh_token:t.refresh_token||old,expires:Date.now()+1000*t.expires_in});return t.access_token;}catch(e){if(g===generation){store(null);error='Vuelve a conectar Spotify.';notify();}throw e;}finally{if(g===generation)refreshing=null;}})();}return refreshing;}
 // Request-level scheduling: bounded concurrency, paced starts, shared backoff.
-const REQUEST_CONCURRENCY=3, REQUEST_INTERVAL=160;
+const REQUEST_CONCURRENCY=1, REQUEST_INTERVAL=350;
 const requests=[],inflight=new Map();let activeRequests=0,nextStart=0,requestTimer=null;
 const metrics={requests:0,sharedRequests:0,rateLimits:0,quotaLimits:0,requestMs:0,peakConcurrent:0};
 export function spotifyPerformance(){return {...metrics,active:activeRequests,queued:requests.length,blockedUntil:blockedUntil>Date.now()?new Date(blockedUntil).toISOString():null};}
+export function spotifyBlocked(){return blockedUntil>Date.now();}
+window.addEventListener('storage',e=>{if(e.key==='atlas-spotify-backoff'&&e.newValue){try{const b=JSON.parse(e.newValue);if(b.until>blockedUntil){blockedUntil=b.until;quotaBlocked=!!b.quota;notify();pumpRequests();}}catch{}}});
 function limitError(){return Error(quotaBlocked?'Spotify 429 · cuota agotada':'Spotify 429 · límite temporal');}
 function pumpRequests(){
  if(requestTimer!==null){clearTimeout(requestTimer);requestTimer=null;}
@@ -47,7 +49,7 @@ async function attempt(path,g,forceToken){
    const quota=body.error?.reason==='QUOTA_EXCEEDED';metrics[quota?'quotaLimits':'rateLimits']++;
    const until=Date.now()+1000*Math.max(1,Number.isFinite(seconds)&&seconds>=0?seconds:60);
    quotaBlocked=(blockedUntil>Date.now()&&quotaBlocked)||quota;blockedUntil=Math.max(blockedUntil,until);
-   try{sessionStorage.setItem('atlas-spotify-backoff',JSON.stringify({until:blockedUntil,quota:quotaBlocked}));}catch{}
+   try{localStorage.setItem('atlas-spotify-backoff',JSON.stringify({until:blockedUntil,quota:quotaBlocked}));}catch{}
    notify();return {status:429};
   }
   if(r.status===401)return {status:401,access};
@@ -62,7 +64,7 @@ async function apiRequest(path,g){
   const r=await attempt(path,g,force);force=false;
   if(r.status===401){if(refreshed)throw Error('Spotify 401 · reconecta Spotify');refreshed=true;force=tokens?.access_token===r.access;continue;}
   if(r.status===429){if(quotaBlocked||blockedUntil-Date.now()>60000||retries++>=2)throw limitError();continue;}
-  if(blockedUntil&&blockedUntil<=Date.now()){blockedUntil=0;quotaBlocked=false;try{sessionStorage.removeItem('atlas-spotify-backoff');}catch{}notify();}
+  if(blockedUntil&&blockedUntil<=Date.now()){blockedUntil=0;quotaBlocked=false;try{localStorage.removeItem('atlas-spotify-backoff');sessionStorage.removeItem('atlas-spotify-backoff');}catch{}notify();}
   return r.data;
  }
 }
