@@ -1,34 +1,101 @@
-import {spotifyImage,spotifyConnected} from './spotify.js?v=0.3.8.1';
-// Remote lookups are opt-in. No listening counts or dates are transmitted.
+import {spotifyImage,spotifyConnected,spotifyPerformance} from './spotify.js?v=0.3.8.3';
 const wiki={'Radiohead':'Radiohead','Queens of the Stone Age':'Queens_of_the_Stone_Age','Arctic Monkeys':'Arctic_Monkeys','Pink Floyd':'Pink_Floyd','Nirvana':'Nirvana_(band)','Soundgarden':'Soundgarden','Massive Attack':'Massive_Attack','Portishead':'Portishead_(band)','Miles Davis':'Miles_Davis','Daft Punk':'Daft_Punk','Tool':'Tool_(band)','Kyuss':'Kyuss'};
-const cache=new Map();let epoch=0,lastConnected=spotifyConnected();document.addEventListener('atlas-spotify-status',()=>{const connected=spotifyConnected();if(connected!==lastConnected){lastConnected=connected;epoch++;cache.clear();hydrateImages(document);}});let queue=Promise.resolve();
 const clean=s=>s.replace(/["\\]/g,' ');
 async function fallback(artist,album){if(!album){const p=wiki[artist]||artist;const u=new URL('https://en.wikipedia.org/w/api.php');u.search=new URLSearchParams({action:'query',titles:p,redirects:'1',prop:'pageimages|pageprops|description',piprop:'thumbnail|name',pithumbsize:'100',format:'json',origin:'*',pilicense:'free'});const j=await (await fetch(u,{signal:AbortSignal.timeout(8000)})).json();const page=Object.values(j.query.pages)[0];return page.thumbnail&&!page.pageprops?.disambiguation&&(wiki[artist]||/band|music|singer|rapper|musician|DJ|record producer|guitarist|composer|vocalist|hip hop|rock group/i.test(page.description||''))?{url:page.thumbnail.source,credit:'https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(page.pageimage)}:null;}
 const u=new URL('https://musicbrainz.org/ws/2/release-group/');u.search=new URLSearchParams({query:`releasegroup:"${clean(album)}" AND artist:"${clean(artist)}"`,fmt:'json',limit:'5'});const j=await (await fetch(u,{signal:AbortSignal.timeout(8000)})).json();const g=j['release-groups']?.find(x=>x.title.toLowerCase()===album.toLowerCase()&&x['artist-credit']?.some(a=>a.name.toLowerCase()===artist.toLowerCase()));return g?{url:`https://coverartarchive.org/release-group/${g.id}/front-250`,credit:`https://musicbrainz.org/release-group/${g.id}`} :null;}
+// Metadata only, short-lived, bounded, and never shared with a real-history Spotify lookup.
+const STORAGE='atlas-image-cache-0383',TTL=12*60*60*1000,MAX=384;
+const metadata=new Map(),negative=new Map();let flushTimer=null;
+const stats={memoryHits:0,persistentHits:0,sharedJobs:0,lookups:0,spotifyLookups:0,fallbackLookups:0,lookupMs:0,imagesLoaded:0,imageMs:0,imageErrors:0};
+function prune(){const now=Date.now();for(const [k,e] of metadata)if(e.until<=now)metadata.delete(k);for(const [k,t] of negative)if(t<=now)negative.delete(k);while(metadata.size>MAX)metadata.delete(metadata.keys().next().value);}
+function flush(){if(flushTimer!==null){clearTimeout(flushTimer);flushTimer=null;}prune();try{localStorage.setItem(STORAGE,JSON.stringify([...metadata].map(([k,e])=>[k,{until:e.until,info:e.info}])));}catch{/* Storage unavailable: in-memory cache still works. */}}
+function saveSoon(){if(flushTimer===null)flushTimer=setTimeout(flush,150);}
+try{for(const [k,e] of JSON.parse(localStorage.getItem(STORAGE)||'[]'))if(typeof k==='string'&&e?.until>Date.now()&&e?.info?.url&&e.info.credit)metadata.set(k,{...e,persisted:true});}catch{}prune();flush();
+window.addEventListener('pagehide',flush);document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();else {prune();saveSoon();}});
+const key=(sp,a,b)=>JSON.stringify([sp?'spotify':'fallback',a,b]);
+function get(k){const e=metadata.get(k);if(!e)return null;if(e.until<=Date.now()){metadata.delete(k);saveSoon();return null;}stats[e.persisted?'persistentHits':'memoryHits']++;e.persisted=false;metadata.delete(k);metadata.set(k,e);return e.info;}
+function put(k,info){if(!info)return;metadata.delete(k);metadata.set(k,{until:Date.now()+TTL,info,persisted:false});negative.delete(k);prune();saveSoon();}
+function remove(k){metadata.delete(k);saveSoon();}
+function purgeSpotify(){for(const k of metadata.keys())if(k.startsWith('["spotify",'))metadata.delete(k);for(const k of negative.keys())if(k.startsWith('["spotify",'))negative.delete(k);flush();}
 function enabled(){return localStorage.getItem('atlas-images')==='yes'||(document.body.dataset.spotifyDemo==='yes'&&spotifyConnected());}
-const jobs=new WeakMap();
-function loadImage(el){
+function useSpotify(){return document.body.dataset.spotifyDemo==='yes'&&spotifyConnected();}
+let epoch=0,lastConnected=spotifyConnected(),lastMode=null,lastExternal=null;
+const jobs=new Map(),waiting=new Set(),pending=new Set(),elementJobs=new WeakMap();let workers=0,pumpScheduled=false;
+const fallbackTasks=new Map();let mbQueue=Promise.resolve();
+function fallbackShared(a,b){const k=key(false,a,b),hot=get(k);if(hot)return Promise.resolve(hot);if((negative.get(k)||0)>Date.now())return Promise.resolve(null);if(fallbackTasks.has(k)){stats.sharedJobs++;return fallbackTasks.get(k);}const run=async()=>{if(localStorage.getItem('atlas-images')!=='yes')return null;stats.fallbackLookups++;try{const result=await fallback(a,b);if(result&&localStorage.getItem('atlas-images')==='yes')put(k,result);else negative.set(k,Date.now()+60000);return result;}catch(e){negative.set(k,Date.now()+20000);return null;}};const task=b?mbQueue.then(run):Promise.resolve().then(run);if(b)mbQueue=task.then(()=>new Promise(r=>setTimeout(r,1100)));fallbackTasks.set(k,task);task.finally(()=>{if(fallbackTasks.get(k)===task)fallbackTasks.delete(k);});return task;}
+function chooseImage(info,el){const rect=el.getBoundingClientRect(),dpr=Math.max(1,window.devicePixelRatio||1),target=Math.ceil(Math.max(rect.width,rect.height,44)*dpr);const variants=(info.images||[]).filter(x=>x.url&&x.width>0&&x.height>0).sort((a,b)=>Math.min(a.width,a.height)-Math.min(b.width,b.height));return (variants.find(x=>Math.min(x.width,x.height)>=target)||variants.at(-1))?.url||info.url;}
+function valid(el,j){return el.isConnected&&enabled()&&epoch===j.epoch&&elementJobs.get(el)===j&&useSpotify()===j.sp;}
+function paint(el,j,info){return new Promise(resolve=>{
+ if(!info||!valid(el,j)||(el.dataset.imageSource==='spotify'&&!info.spotify)){resolve(false);return;}
+ const url=chooseImage(info,el);if(el.dataset.imageUrl===url&&el.querySelector('img:not(.spotify-mark)')){resolve(true);return;}
+ const img=new Image(),start=performance.now();img.alt=j.a+(j.b?' · '+j.b:'');img.loading='eager';img.decoding='async';img.referrerPolicy='no-referrer';
+ img.onerror=()=>{stats.imageErrors++;resolve(false);};
+ img.onload=()=>{if(!valid(el,j)||(el.dataset.imageSource==='spotify'&&!info.spotify)){resolve(false);return;}
+  stats.imagesLoaded++;stats.imageMs+=performance.now()-start;
+  const link=document.createElement('a');link.href=info.credit;link.target='_blank';link.rel='noopener noreferrer';link.title=info.spotify?'Fuente: Spotify · Abrir en Spotify':'Fuente alternativa · Ver atribución';link.append(img);
+  if(info.spotify){link.className='spotify-art';const mark=document.createElement('img');mark.className='spotify-mark';mark.alt='Spotify';mark.src='https://developer-assets.spotifycdn.com/images/guidelines/design/icon-framed.svg';mark.onerror=()=>mark.replaceWith(document.createTextNode('Spotify'));const credit=document.createElement('span');credit.className='spotify-credit';credit.append(mark);link.append(credit);}
+  el.replaceChildren(link);el.dataset.imageSource=info.spotify?'spotify':j.b?'musicbrainz':'wikimedia';el.dataset.imageUrl=url;resolve(true);
+ };img.src=url;
+});}
+function position(el){const r=el.getBoundingClientRect(),h=window.innerHeight,w=window.innerWidth,dialog=el.closest('dialog[open]');const distance=Math.max(0,-r.bottom,r.top-h,-r.right,r.left-w);return distance+(dialog? -10000:document.querySelector('dialog[open]')?10000:0);}
+function observe(el){if(!pending.has(el)){pending.add(el);observer.observe(el);}}
+function enqueue(el){
  if(!el.isConnected||!enabled())return;
- const a=el.dataset.imageArtist,b=el.dataset.imageAlbum||'',sp=document.body.dataset.spotifyDemo==='yes'&&spotifyConnected(),g=epoch,k=JSON.stringify([sp,a,b]);
- if(el.dataset.imageSource==='spotify'&&sp)return;
- if(jobs.get(el)===k)return; jobs.set(el,k);
- const valid=()=>el.isConnected&&enabled()&&g===epoch&&jobs.get(el)===k&&(!sp||(spotifyConnected()&&document.body.dataset.spotifyDemo==='yes'));
- if(!cache.has(k)){
-  const task=queue.then(async()=>{if(g!==epoch)return null;if(sp&&spotifyConnected()&&document.body.dataset.spotifyDemo==='yes'){try{const result=await spotifyImage(a,b);if(result)return result;console.debug('[ATLAS images] Spotify: no match',a,b);}catch(e){console.debug('[ATLAS images] Spotify:',e.message,a,b);}}return localStorage.getItem('atlas-images')==='yes'?fallback(a,b):null;}).catch(e=>{console.debug('[ATLAS images] fallback:',e.message);return null;});
-  cache.set(k,task);task.then(info=>{if((!info||(sp&&!info.spotify))&&cache.get(k)===task)cache.delete(k)});queue=task.then(()=>new Promise(r=>setTimeout(r,sp?250:1100)));
- }
- function paint(info){return new Promise(resolve=>{
-  if(!info||!valid()||(el.dataset.imageSource==='spotify'&&!info.spotify)){resolve(false);return;}
-  const img=new Image();img.alt=a+(b?' · '+b:'');img.loading='eager';img.referrerPolicy='no-referrer';
-  img.onerror=()=>{console.warn('[ATLAS images] Image load failed',info.spotify?'spotify':'fallback',a,b);resolve(false);};
-  img.onload=()=>{if(!valid()||(el.dataset.imageSource==='spotify'&&!info.spotify)){resolve(false);return;}
-   const link=document.createElement('a');link.href=info.credit;link.target='_blank';link.rel='noopener noreferrer';link.title=info.spotify?'Fuente: Spotify · Abrir en Spotify':'Fuente alternativa · Ver atribución';link.append(img);
-   if(info.spotify){link.className='spotify-art';const mark=document.createElement('img');mark.className='spotify-mark';mark.alt='Spotify';mark.src='https://developer-assets.spotifycdn.com/images/guidelines/design/icon-framed.svg';mark.onerror=()=>{mark.replaceWith(document.createTextNode('Spotify'))};const credit=document.createElement('span');credit.className='spotify-credit';credit.append(mark);link.append(credit);}
-   el.replaceChildren(link);el.dataset.imageSource=info.spotify?'spotify':b?'musicbrainz':'wikimedia';resolve(true);
-  };img.src=info.url;
- });}
- cache.get(k).then(async info=>{if(!valid())return;const ok=await paint(info);if(!ok&&info?.spotify&&valid()&&localStorage.getItem('atlas-images')==='yes'){try{await paint(await fallback(a,b));}catch{}}}).finally(()=>{if(jobs.get(el)===k)jobs.delete(el);});
+ const a=el.dataset.imageArtist,b=el.dataset.imageAlbum||'',sp=useSpotify(),k=key(sp,a,b);
+ if(elementJobs.has(el)&&elementJobs.get(el).epoch===epoch)return;
+ if(el.dataset.imageSource==='spotify'&&sp&&el.dataset.imageUrl)return;
+ const existing=jobs.get(k);if(existing&&existing.epoch===epoch){existing.els.add(el);elementJobs.set(el,existing);stats.sharedJobs++;return;}
+ const j={a,b,sp,k,epoch,els:new Set([el])};elementJobs.set(el,j);jobs.set(k,j);
+ waiting.add(j);schedulePump();
 }
-const pending=new Set();
-const observer=new IntersectionObserver(entries=>{for(const entry of entries){if(entry.isIntersecting){observer.unobserve(entry.target);pending.delete(entry.target);loadImage(entry.target);}}},{rootMargin:'160px'});
-export function hydrateImages(root){for(const el of pending){if(!el.isConnected){observer.unobserve(el);pending.delete(el);}}if(!enabled())return;for(const el of root.querySelectorAll('[data-image-artist]')){if(!pending.has(el)){pending.add(el);observer.observe(el);}}}
+function schedulePump(){if(!pumpScheduled){pumpScheduled=true;queueMicrotask(()=>{pumpScheduled=false;pump();});}}
+function finish(j){if(jobs.get(j.k)===j)jobs.delete(j.k);for(const el of j.els)if(elementJobs.get(el)===j)elementJobs.delete(el);}
+function pump(){
+ while(workers<3&&waiting.size){
+  let best=null,priority=Infinity;
+  for(const j of waiting){
+   if(j.epoch!==epoch){waiting.delete(j);finish(j);continue;}
+   for(const el of j.els){if(!valid(el,j)){j.els.delete(el);continue;}const r=el.getBoundingClientRect();if(r.top>window.innerHeight+200||r.bottom< -200||r.left>window.innerWidth+200||r.right< -200){j.els.delete(el);if(elementJobs.get(el)===j)elementJobs.delete(el);observe(el);}}
+   if(!j.els.size){waiting.delete(j);finish(j);continue;}
+   const p=Math.min(...[...j.els].map(position));if(p<priority){priority=p;best=j;}
+  }
+  if(!best)return;waiting.delete(best);workers++;
+  // Release lookup slots before downloading images or waiting for slower fallback providers.
+  lookup(best).then(info=>deliver(best,info),()=>deliver(best,null)).finally(()=>{workers--;schedulePump();});
+ }
+}
+async function lookup(j){
+ const hot=get(j.k);if(hot)return hot;
+ if(!j.sp||(negative.get(j.k)||0)>Date.now())return null;
+ const start=performance.now();stats.lookups++;stats.spotifyLookups++;
+ try{const info=await spotifyImage(j.a,j.b);if(j.epoch===epoch&&useSpotify()){if(info)put(j.k,info);else negative.set(j.k,Date.now()+60000);}return info;}
+ catch(e){if(j.epoch===epoch&&!/429|Límite|cuota/i.test(e.message))negative.set(j.k,Date.now()+20000);console.debug('[ATLAS images] Spotify:',e.message);return null;}
+ finally{stats.lookupMs+=performance.now()-start;}
+}
+function deliver(j,info){
+ // Deliberately detached from the lookup worker: image downloads and fallback are separate.
+ (async()=>{
+  if(j.epoch!==epoch)return;
+  if(!info&&localStorage.getItem('atlas-images')==='yes')info=await fallbackShared(j.a,j.b);
+  if(!info)return;
+  const painted=new Set();
+  // Consumers can join a shared job while the first image is being decoded.
+  while(true){const els=[...j.els].filter(el=>!painted.has(el)&&valid(el,j));if(!els.length)break;els.forEach(el=>painted.add(el));await Promise.all(els.map(async el=>{const ok=await paint(el,j,info);if(!ok&&info.spotify&&valid(el,j)&&localStorage.getItem('atlas-images')==='yes'){try{await paint(el,j,await fallbackShared(j.a,j.b));}catch{}}}));}
+ })().catch(e=>console.debug('[ATLAS images]',e.message)).finally(()=>finish(j));
+}
+const observer=new IntersectionObserver(entries=>{for(const entry of entries){if(entry.isIntersecting){observer.unobserve(entry.target);pending.delete(entry.target);enqueue(entry.target);}}},{rootMargin:'160px'});
+function resetEpoch(){epoch++;for(const j of waiting){finish(j);}waiting.clear();for(const el of pending)observer.unobserve(el);pending.clear();}
+document.addEventListener('atlas-spotify-status',()=>{const connected=spotifyConnected();if(connected!==lastConnected){lastConnected=connected;if(!connected)purgeSpotify();resetEpoch();hydrateImages(document);}});
+export function hydrateImages(root){
+ const mode=document.body.dataset.spotifyDemo,external=localStorage.getItem('atlas-images')==='yes';
+ if(mode!==lastMode||external!==lastExternal){if(lastMode!==null){resetEpoch();if(mode!=='yes')purgeSpotify();if(!external){for(const k of metadata.keys())if(k.startsWith('["fallback",'))metadata.delete(k);flush();}}lastMode=mode;lastExternal=external;}
+ for(const el of pending)if(!el.isConnected){observer.unobserve(el);pending.delete(el);}
+ if(!enabled())return;
+ for(const el of root.querySelectorAll('[data-image-artist]')){
+  if(el.dataset.imageSource==='spotify'&&useSpotify()&&el.dataset.imageUrl)continue;
+  observe(el);
+ }
+ schedulePump();
+}
+// Diagnostics are local counters only; no telemetry or listening data is sent.
+globalThis.atlasPerformance=()=>({images:{...stats,cacheEntries:metadata.size,queued:waiting.size,active:workers,avgSpotifyLookupMs:Math.round(stats.lookupMs/Math.max(1,stats.spotifyLookups)),avgImageLoadMs:Math.round(stats.imageMs/Math.max(1,stats.imagesLoaded))},spotify:spotifyPerformance()});
