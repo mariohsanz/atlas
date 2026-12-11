@@ -1,4 +1,4 @@
-import {spotifyImage,spotifyConnected} from './spotify.js?v=0.3.7.2';
+import {spotifyImage,spotifyConnected} from './spotify.js?v=0.3.8';
 // Remote lookups are opt-in. No listening counts or dates are transmitted.
 const wiki={'Radiohead':'Radiohead','Queens of the Stone Age':'Queens_of_the_Stone_Age','Arctic Monkeys':'Arctic_Monkeys','Pink Floyd':'Pink_Floyd','Nirvana':'Nirvana_(band)','Soundgarden':'Soundgarden','Massive Attack':'Massive_Attack','Portishead':'Portishead_(band)','Miles Davis':'Miles_Davis','Daft Punk':'Daft_Punk','Tool':'Tool_(band)','Kyuss':'Kyuss'};
 const cache=new Map();let epoch=0,lastConnected=spotifyConnected();document.addEventListener('atlas-spotify-status',()=>{const connected=spotifyConnected();if(connected!==lastConnected){lastConnected=connected;epoch++;cache.clear();hydrateImages(document);}});let queue=Promise.resolve();
@@ -23,7 +23,7 @@ function loadImage(el){
   img.onerror=()=>{console.warn('[ATLAS images] Image load failed',info.spotify?'spotify':'fallback',a,b);resolve(false);};
   img.onload=()=>{if(!valid()||(el.dataset.imageSource==='spotify'&&!info.spotify)){resolve(false);return;}
    const link=document.createElement('a');link.href=info.credit;link.target='_blank';link.rel='noopener noreferrer';link.title=info.spotify?'Fuente: Spotify · Abrir en Spotify':'Fuente alternativa · Ver atribución';link.append(img);
-   if(info.spotify){link.className='spotify-art';const mark=document.createElement('img');mark.className='spotify-mark';mark.alt='Spotify';mark.src='https://developer-assets.spotifycdn.com/images/guidelines/design/icon-framed.svg';mark.onerror=()=>{mark.replaceWith(document.createTextNode('Spotify'))};link.append(mark);}
+   if(info.spotify){link.className='spotify-art';const mark=document.createElement('img');mark.className='spotify-mark';mark.alt='Spotify';mark.src='https://developer-assets.spotifycdn.com/images/guidelines/design/icon-framed.svg';mark.onerror=()=>{mark.replaceWith(document.createTextNode('Spotify'))};const credit=document.createElement('span');credit.className='spotify-credit';credit.append(mark);link.append(credit);}
    el.replaceChildren(link);el.dataset.imageSource=info.spotify?'spotify':b?'musicbrainz':'wikimedia';resolve(true);
   };img.src=info.url;
  });}

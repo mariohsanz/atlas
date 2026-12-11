@@ -1,5 +1,5 @@
-const CACHE='music-atlas-v0372';
-const FILES=['./index.html','./style.css?v=0.3.7','./app.js?v=0.3.7.2','./scrollbars.js?v=0.3.7','./core.js?v=0.3.7','./evolution.js?v=0.3.7','./atlas.js?v=0.3.7','./images.js?v=0.3.7.2','./spotify.js?v=0.3.7.2','./tracklists.js?v=0.3.7','./demo-history.json','./manifest.webmanifest?v=0.3.7','./icon.svg?v=0.3.7','./icon-192.png?v=0.3.7','./icon-512.png?v=0.3.7','./logo.svg?v=0.3.7'];
+const CACHE='music-atlas-v038';
+const FILES=['./index.html','./style.css?v=0.3.8','./app.js?v=0.3.8','./scrollbars.js?v=0.3.7','./core.js?v=0.3.7','./evolution.js?v=0.3.7','./atlas.js?v=0.3.7','./images.js?v=0.3.8','./spotify.js?v=0.3.8','./tracklists.js?v=0.3.8','./demo-history.json','./manifest.webmanifest?v=0.3.7','./icon.svg?v=0.3.7','./icon-192.png?v=0.3.7','./icon-512.png?v=0.3.7','./logo.svg?v=0.3.7'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(url=>new Request(url,{cache:'reload'}))))));
 self.addEventListener('message',e=>{if(e.data?.type==='SKIP_WAITING')self.skipWaiting()});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('music-atlas-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

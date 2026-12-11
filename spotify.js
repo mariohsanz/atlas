@@ -28,4 +28,12 @@ export function matchCatalog(items,artist,album){
  return compatible.find(x=>x.album_type==='album')||compatible[0]||null;
 }
 function info(x){const url=x?.images?.find(i=>i.width>=300)?.url||x?.images?.[0]?.url,credit=x?.external_urls?.spotify;if(!url||!credit||!/^https:\/\/[^/]+\//.test(url)||!/^https:\/\/open\.spotify\.com\//.test(credit))return null;return {url,credit,spotify:true};}
-export async function spotifyImage(artist,album){const type=album?'album':'artist';const q=album?`album:"${safe(album)}" artist:"${safe(artist)}"`:`artist:"${safe(artist)}"`;const params=new URLSearchParams({q,type,limit:'10',market:'ES'});const j=await api('search?'+params);return info(matchCatalog(j[type+'s']?.items,artist,album));}
+const catalogCache=new Map(), trackCache=new Map();
+function cached(map,key,fn){if(!map.has(key)){const task=Promise.resolve().then(fn);map.set(key,task);task.then(v=>{if(!v&&map.get(key)===task)map.delete(key)},()=>{if(map.get(key)===task)map.delete(key)});}return map.get(key);}
+function catalog(artist,album){const type=album?'album':'artist';return cached(catalogCache,JSON.stringify([generation,artist,album||'']),async()=>{const q=album?`album:"${safe(album)}" artist:"${safe(artist)}"`:`artist:"${safe(artist)}"`;const params=new URLSearchParams({q,type,limit:'10',market:'ES'});const j=await api('search?'+params);return matchCatalog(j[type+'s']?.items,artist,album);});}
+export async function spotifyImage(artist,album){return info(await catalog(artist,album));}
+export async function spotifyTracklist(artist,album){
+ if(!spotifyConnected())throw Error('Spotify desconectado');
+ const g=generation;const release=await catalog(artist,album);if(!release?.id)throw Error('No se encontró una edición compatible');
+ return cached(trackCache,JSON.stringify([g,release.id]),async()=>{let offset=0,tracks=[];for(let page=0;page<100;page++){if(g!==generation)throw Error('Sesión cerrada');const j=await api(`albums/${encodeURIComponent(release.id)}/tracks?market=ES&limit=50&offset=${offset}`);if(!Array.isArray(j.items))throw Error('Respuesta incompleta');tracks.push(...j.items);if(!j.next)break;if(!j.items.length||page===99)throw Error('Tracklist incompleto');offset+=j.items.length;}if(!tracks.length||tracks.length<release.total_tracks)throw Error('Tracklist incompleto');tracks.sort((a,b)=>a.disc_number-b.disc_number||a.track_number-b.track_number);const multi=tracks.some(t=>t.disc_number>1);return {source:'Spotify',id:release.id,title:release.name,date:release.release_date||'',url:release.external_urls.spotify,tracks:tracks.map(t=>({title:t.name,length:t.duration_ms,number:multi?`${t.disc_number}.${t.track_number}`:t.track_number,uri:t.uri,url:t.external_urls?.spotify}))};});
+}
