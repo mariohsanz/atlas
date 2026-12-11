@@ -38,3 +38,6 @@
   .chart::-webkit-scrollbar{display:none;}
 }
 .chart{scrollbar-width:none;}
+
+/* Separate provenance link; the artwork itself opens Spotify. */
+.thumb>a.image-attribution,.album-cover>a.image-attribution{position:absolute;inset:auto 0 0 auto;width:12px;height:12px;line-height:12px;font-size:10px;text-align:center;background:#171715;color:#eee;z-index:2;text-decoration:none;}
