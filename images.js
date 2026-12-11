@@ -1,4 +1,4 @@
-import {spotifyImage,spotifyConnected} from './spotify.js?v=0.3.8';
+import {spotifyImage,spotifyConnected} from './spotify.js?v=0.3.8.1';
 // Remote lookups are opt-in. No listening counts or dates are transmitted.
 const wiki={'Radiohead':'Radiohead','Queens of the Stone Age':'Queens_of_the_Stone_Age','Arctic Monkeys':'Arctic_Monkeys','Pink Floyd':'Pink_Floyd','Nirvana':'Nirvana_(band)','Soundgarden':'Soundgarden','Massive Attack':'Massive_Attack','Portishead':'Portishead_(band)','Miles Davis':'Miles_Davis','Daft Punk':'Daft_Punk','Tool':'Tool_(band)','Kyuss':'Kyuss'};
 const cache=new Map();let epoch=0,lastConnected=spotifyConnected();document.addEventListener('atlas-spotify-status',()=>{const connected=spotifyConnected();if(connected!==lastConnected){lastConnected=connected;epoch++;cache.clear();hydrateImages(document);}});let queue=Promise.resolve();
