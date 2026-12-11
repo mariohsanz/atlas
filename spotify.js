@@ -16,6 +16,16 @@ async function token(force=false){if(!tokens)throw Error('Spotify desconectado')
 async function api(path){if(Date.now()<blockedUntil)throw Error('Límite temporal de Spotify');const g=generation;let t=await token();const request=access=>fetch('https://api.spotify.com/v1/'+path,{headers:{Authorization:'Bearer '+access},signal:AbortSignal.timeout(10000),cache:'no-store'});let r=await request(t);if(r.status===401){t=await token(true);r=await request(t);}if(g!==generation)throw Error('Sesión cerrada');if(r.status===429){blockedUntil=Date.now()+1000*Math.max(1,Number(r.headers.get('Retry-After'))||60);error='Límite de peticiones · se usarán alternativas temporalmente';notify();}if(!r.ok)throw Error('Spotify '+r.status);return r.json();}
 const norm=s=>String(s||'').normalize('NFKC').trim().toLowerCase();
 const safe=s=>String(s).replace(/["\\]/g,' ');
-export function matchCatalog(items,artist,album){const exact=(items||[]).filter(x=>album?norm(x.name)===norm(album)&&x.artists?.some(a=>norm(a.name)===norm(artist)):norm(x.name)===norm(artist));if(!exact.length)return null;if(exact.length===1)return exact[0];if(!album)return null;return exact.find(x=>x.album_type==='album'&&x.images?.length)||exact.find(x=>x.images?.length)||null;}
+// Remove only recognized edition suffixes; retain meaningful title qualifiers.
+const edition=/^(?:(?:\d{4}|\d{2}(?:st|nd|rd|th))\s+)?(?:remaster(?:ed)?|(?:stereo|mono|original|new)\s+mix|deluxe|expanded|anniversary|special|super deluxe)(?:\s+(?:edition|version|mix|remaster(?:ed)?|\d{4}|\d{2}(?:st|nd|rd|th)))*$/i;
+function baseTitle(s){let t=norm(s),prev;do{prev=t;t=t.replace(/\s*[([]([^\])]+)[\])]\s*$/, (m,q)=>edition.test(q.trim())?'':m).replace(/\s+[-–—]\s+(.+)$/, (m,q)=>edition.test(q.trim())?'':m).trim();}while(t!==prev);return t;}
+export function matchCatalog(items,artist,album){
+ const candidates=(items||[]).filter(x=>info(x));
+ if(!album){const exact=candidates.filter(x=>norm(x.name)===norm(artist));return exact.length===1?exact[0]:null;}
+ const byArtist=candidates.filter(x=>x.artists?.some(a=>norm(a.name)===norm(artist)));
+ const exact=byArtist.filter(x=>norm(x.name)===norm(album));
+ const compatible=exact.length?exact:byArtist.filter(x=>baseTitle(x.name)===baseTitle(album));
+ return compatible.find(x=>x.album_type==='album')||compatible[0]||null;
+}
 function info(x){const url=x?.images?.find(i=>i.width>=300)?.url||x?.images?.[0]?.url,credit=x?.external_urls?.spotify;if(!url||!credit||!/^https:\/\/[^/]+\//.test(url)||!/^https:\/\/open\.spotify\.com\//.test(credit))return null;return {url,credit,spotify:true};}
 export async function spotifyImage(artist,album){const type=album?'album':'artist';const q=album?`album:"${safe(album)}" artist:"${safe(artist)}"`:`artist:"${safe(artist)}"`;const params=new URLSearchParams({q,type,limit:'10',market:'ES'});const j=await api('search?'+params);return info(matchCatalog(j[type+'s']?.items,artist,album));}
