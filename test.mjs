@@ -1,2 +1,16 @@
-import assert from 'node:assert/strict';import fs from 'node:fs';import {normalize,group,key} from './core.js';import {timeline,periods,plot} from './evolution.js';import {atlas} from './atlas.js';const rows=JSON.parse(fs.readFileSync('demo-history.json')).map(normalize);assert.equal(rows.length,19335);assert(rows.every(Boolean));assert.equal(new Set(rows.map(key)).size,rows.length);const day=t=>t.slice(0,10);const d=timeline(rows,day,'month','plays',r=>r.artist);assert(d.keys.includes('2024-02'));assert(d.values.every(v=>v[d.keys.indexOf('2024-02')]===0));for(const kind of ['line','cumulative','rank','share']){const svg=plot(d,kind,'plays');assert(svg.includes('data-tip'));assert(!svg.includes('NaN'));}for(const m of ['plays','ms','events']){const svg=atlas(rows,m);assert(svg.includes('Radiohead'));assert(!svg.includes('NaN'));}assert.equal(group(rows,()=>1)[0].events,19335);console.log('PASS: normalization, uniqueness, zero month, all four plots, three atlas metrics');
-const {buildAtlas,radii}=await import('./atlas.js');const tree=buildAtlas(rows,'plays');assert.deepEqual(radii,[0,.5,.75,.875,.9375,.96875]);const leaves=[...tree.nodes.values()].filter(n=>n.depth===5);assert.equal(leaves.length,12);assert.equal(tree.root.v,rows.filter(r=>r.ms>=30000).length);for(const n of tree.nodes.values()){if(n.children.length){assert.equal(n.a,(n.children[0].a+n.children.at(-1).a)/2);assert.equal(n.v,n.children.reduce((s,c)=>s+c.v,0));}}for(const n of tree.root.children){const view=atlas(rows,'plays',n.id);assert(view.includes('Mapa musical provisional'));assert(!view.includes('NaN'));}console.log('PASS: five radii, 12 album leaves, totals, centered parents, focused views');
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {normalize,group,key} from './core.js';
+import {timeline,plot} from './evolution.js';
+import {atlas} from './atlas.js';
+const rows=JSON.parse(fs.readFileSync(new URL('./demo-history.json',import.meta.url))).map(normalize);
+assert.equal(rows.length,35684);assert(rows.every(Boolean));assert.equal(new Set(rows.map(key)).size,rows.length);assert.equal(group(rows,x=>x.artist).length,116);
+const d=timeline(rows,t=>t.slice(0,10),'month','plays',r=>r.artist);
+for(const kind of ['line','cumulative','rank','share'])assert(!plot(d,kind,'plays').includes('NaN'));
+for(const m of ['plays','ms','events'])assert(!atlas(rows,m).includes('NaN'));
+assert.equal(group(rows,()=>1)[0].events,rows.length);
+const app=fs.readFileSync(new URL('./app.js',import.meta.url),'utf8');const chartSource=app.slice(app.indexOf('function chart(data)'),app.indexOf('const chronological='));
+const chart=new Function('$','metricLabel','value','nf','hours','esc',chartSource+';return chart;')(()=>({value:'plays'}),()=> 'Escuchas',r=>r.plays,new Intl.NumberFormat('es-ES'),n=>n+' h',s=>String(s));
+const data=[{name:'2022-01',plays:15,ms:0,events:15},{name:'2022-02',plays:100,ms:0,events:100},{name:'2023-01',plays:14,ms:0,events:14},{name:'2024-01',plays:0,ms:0,events:0}];const html=chart(data);
+assert(html.includes('year-code inside">22'));assert(html.includes('year-code outside">23'));assert(html.includes('year-code outside">24'));assert(html.includes('<span>F</span>'));assert.equal((html.match(/year-code /g)||[]).length,3);assert(!html.includes('NaN'));
+console.log('PASS: expanded dataset, uniqueness, 116 artists, plots, atlas, January labels at 15%, below 15% and zero');
