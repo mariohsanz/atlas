@@ -1,6 +1,7 @@
 // Separate visual cache; never part of history backups. All operations fail open.
 const DB='atlas-visual-archive', LIMIT=100*1024*1024, DAY=86400000;
 const metrics={hits:0,writes:0,networkFallbacks:0,expired:0,evicted:0,compressed:0,skipped:0,skippedBySource:{},failuresByReason:{}};
+const skippedKeys=new Set();
 let dbPromise,serial=Promise.resolve(),generation=0;const inflight=new Map();
 function db(){return dbPromise??=new Promise((resolve,reject)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>{r.result.createObjectStore('images',{keyPath:'url'});r.result.createObjectStore('identities',{keyPath:'key'});};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error('IndexedDB bloqueada'));});}
 async function op(store,mode,fn){const d=await db();return new Promise((resolve,reject)=>{const t=d.transaction(store,mode),r=fn(t.objectStore(store));t.oncomplete=()=>resolve(r.result);t.onerror=t.onabort=()=>reject(t.error||r.error);});}
@@ -10,6 +11,7 @@ function locked(fn){const run=serial.catch(()=>{}).then(fn);serial=run.catch(()=
 export function imagePolicy(info,album){if(info.spotify)return album?{source:'spotify',ttl:12*3600000,compress:false}:null;
  // TheAudioDB permits copying its API artwork for development; third-party rights still apply.
  // Only explicitly CC0/public-domain artwork is recompressed, no cropping or overlays.
+ if(info.source==='theaudiodb'&&globalThis.localStorage?.getItem('atlas-audio-local')==='yes'&&/^https:\/\/(?:www\.)?theaudiodb\.com\/artist\//.test(info.credit||''))return {source:'theaudiodb',ttl:7*DAY,compress:info.compressAuthorized===true};
  if(['theaudiodb','wikimedia'].includes(info.source)&&info.localAuthorized)return {source:info.source,ttl:30*DAY,compress:info.compressAuthorized===true};
  return null;
 }
@@ -23,7 +25,7 @@ async function compress(blob){if(!globalThis.createImageBitmap)return blob;let b
 export async function storedImage(url,policy){if(!policy)return null;const key=policy.source+'|'+url;try{const e=await op('images','readonly',s=>s.get(key));if(e&&e.until>Date.now()&&e.source===policy.source){metrics.hits++;const gen=generation;if(Date.now()-e.access>60000)locked(async()=>{const current=await op('images','readonly',s=>s.get(key));if(current&&current.until===e.until&&gen===generation)await op('images','readwrite',s=>s.put({...current,access:Date.now()}));}).catch(()=>{});return e.blob;}}catch{}return null;}
 const failedUntil=new Map();let downloads=0;const queue=[];
 function pump(){while(downloads<3&&queue.length){const next=queue.shift();downloads++;next().finally(()=>{downloads--;pump();});}}
-export function cacheImage(url,policy,source='unknown'){if(!policy){metrics.skipped++;const k=source+' · licencia o política no habilitada';metrics.skippedBySource[k]=(metrics.skippedBySource[k]||0)+1;return Promise.resolve();}const key=policy.source+'|'+url;if(inflight.has(key))return inflight.get(key);if((failedUntil.get(key)||0)>Date.now())return Promise.resolve();const gen=generation;
+export function cacheImage(url,policy,source='unknown'){if(!policy){const k=source+' · licencia o política no habilitada',unique=k+'|'+url;if(!skippedKeys.has(unique)){skippedKeys.add(unique);metrics.skipped++;metrics.skippedBySource[k]=(metrics.skippedBySource[k]||0)+1;}return Promise.resolve();}const key=policy.source+'|'+url;if(inflight.has(key))return inflight.get(key);if((failedUntil.get(key)||0)>Date.now())return Promise.resolve();const gen=generation;
  const work=new Promise(resolve=>{queue.push(async()=>{try{if(gen!==generation)return;const e=await op('images','readonly',s=>s.get(key));if(e?.until>Date.now())return;
  const response=await fetch(url,{mode:'cors',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(6000)});if(!response.ok)throw Error('HTTP '+response.status);let blob=await response.blob();if(!/^image\/(jpeg|png|webp|gif|avif)$/i.test(blob.type)||!blob.size||blob.size>5*1024*1024)throw Error('Formato o tamaño no admitido');if(policy.compress)blob=await compress(blob);if(gen===generation)await locked(async()=>{if(gen!==generation)return;await pruneUnlocked(blob.size);if(gen!==generation)return;await op('images','readwrite',s=>s.put({url:key,source:policy.source,blob,until:Date.now()+policy.ttl,access:Date.now()}));metrics.writes++;});
  }catch(e){metrics.networkFallbacks++;const reason=String(e?.message||e);const k=policy.source+' · '+reason;metrics.failuresByReason[k]=(metrics.failuresByReason[k]||0)+1;failedUntil.set(key,Date.now()+3600000);while(failedUntil.size>2000)failedUntil.delete(failedUntil.keys().next().value);}finally{resolve();}});});inflight.set(key,work);work.finally(()=>{if(inflight.get(key)===work)inflight.delete(key);});pump();return work;}

@@ -1,5 +1,5 @@
-import {musicbrainzRequest as request} from './images.js?v=0.3.8.7';
-import {spotifyTracklist,spotifyConnected} from './spotify.js?v=0.3.8.7';
+import {musicbrainzRequest as request} from './images.js?v=0.3.8.8';
+import {spotifyTracklist,spotifyConnected} from './spotify.js?v=0.3.8.8';
 const clean=s=>s.replace(/["\\]/g,' ');const cache=new Map();
 function musicbrainzTracklist(artist,album){const k=JSON.stringify([artist,album]);if(cache.has(k))return cache.get(k);const task=Promise.resolve().then(async()=>{const u=new URL('https://musicbrainz.org/ws/2/release/');u.search=new URLSearchParams({query:`release:"${clean(album)}" AND artist:"${clean(artist)}"`,fmt:'json',limit:'25'});const j=await request(u);const exact=j.releases?.filter(r=>r.title.toLowerCase()===album.toLowerCase()&&r['artist-credit']?.some(a=>a.name.toLowerCase()===artist.toLowerCase()));if(!exact?.length)throw Error('No se encontró una edición coincidente');exact.sort((a,b)=>(b.status==='Official')-(a.status==='Official')||(a.date||'9999').localeCompare(b.date||'9999'));const release=exact[0];const data=await request(`https://musicbrainz.org/ws/2/release/${release.id}?inc=recordings&fmt=json`);return {id:release.id,date:data.date||'',tracks:(data.media||[]).flatMap(m=>(m.tracks||[]).map(t=>({title:t.title,length:t.length??t.recording?.length??null,number:`${data.media.length>1?m.position+'.':''}${t.number}`})))};});cache.set(k,task);task.catch(()=>cache.delete(k));return task;}
 
