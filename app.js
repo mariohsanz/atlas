@@ -1,9 +1,9 @@
-import {archiveStatus,requestPersistence,clearImages,clearArchive} from './imageStore.js?v=0.3.8.6';
-import {connectSpotify,disconnectSpotify,finishSpotify,spotifyConnected,spotifyStatus,setCatalogContext} from './spotify.js?v=0.3.8.6';
+import {archiveStatus,requestPersistence,clearImages,clearArchive} from './imageStore.js?v=0.3.8.7';
+import {connectSpotify,disconnectSpotify,finishSpotify,spotifyConnected,spotifyStatus,setCatalogContext} from './spotify.js?v=0.3.8.7';
 import {mountScrollbars} from './scrollbars.js?v=0.3.7';
-import {tracklist} from './tracklists.js?v=0.3.8.6';
+import {tracklist} from './tracklists.js?v=0.3.8.7';
 import {atlas} from './atlas.js?v=0.3.7';
-import {hydrateImages,refreshImages,clearImageMetadata} from './images.js?v=0.3.8.6';
+import {hydrateImages,refreshImages,clearImageMetadata} from './images.js?v=0.3.8.7';
 import {timeline,plot,periods} from './evolution.js?v=0.3.7';
 import {normalize,key,group,trackKey,albumKey,demo,migrateDemoRow} from './core.js?v=0.3.8.1';
 const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
