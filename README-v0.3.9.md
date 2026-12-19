@@ -1,0 +1,10 @@
+# ATLAS 0.3.9 — Historial real
+Parche de la versión 0.3.8.8. Copia los archivos sueltos en la raíz de la web de GitHub Pages y sustituye los anteriores. No subas el ZIP personal ni archivos de historial a GitHub.
+1. Recarga la web (Ctrl+Shift+R; usa Actualizar en caso de que el PWA lo ofrezca).
+2. Ajustes → Importar ZIP / JSON → selecciona el ZIP original de Spotify.
+3. Espera al resultado; el procesamiento ZIP/JSON se realiza en un Web Worker local. No requiere librería CDN, OAuth ni servidor.
+4. Ajustes → Solicitar persistencia (opcional). Exportar copia permite conservar una copia local normalizada.
+5. Integridad muestra los registros de la última importación, incluidos los no musicales que se excluyen.
+
+Se conservan los eventos de música, incluso los de menos de 30 segundos y los de 0 ms; la métrica por defecto cuenta eventos >=30 s, no reproducciones completas. Canciones agrupadas por URI Spotify cuando existe; ediciones distintas se mantienen separadas. Artistas/álbumes se identifican por texto cuando no hay IDs en la exportación. No se inventan los géneros ni duraciones. IP y otros campos sin utilidad no se almacenan; país, plataforma y modos sí permanecen locales. Los podcasts y vídeos no se incorporan al ranking musical. La importación de un ZIP repetido conserva la multiplicidad original de eventos y evita sumar el mismo conjunto otra vez. Si se seleccionan varios archivos solapados en un lote, la multiplicidad de ese lote puede incluir solapamientos: preferir un ZIP completo cada vez. Sin reconciliación avanzada entre scrobbles y exportaciones.
+El catálogo se pagina en bloques de 60. Mapa provisional limitado a los álbumes principales (máximo 180) para que el DOM no explote. Archivo visual manual limitado a los 100 álbumes principales del historial real y sus artistas. La conexión Spotify API sigue limitada a la demo; los enlaces exactos de canciones reales se construyen directamente desde las URI exportadas. Las imágenes y tracklists externos requieren activar su opción; si estaba activada previamente, se respeta.

@@ -44,3 +44,5 @@
 
 /* Spotify artwork stays unmodified inside the square frame. */
 .thumb a.spotify-art img:not(.spotify-mark),.album-cover a.spotify-art img:not(.spotify-mark){object-fit:contain;}
+
+.catalogue-pages{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;font-size:.82rem}.catalogue-pages button{min-width:42px}.catalogue-pages button:disabled{opacity:.35;cursor:default}
