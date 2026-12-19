@@ -46,3 +46,12 @@
 .thumb a.spotify-art img:not(.spotify-mark),.album-cover a.spotify-art img:not(.spotify-mark){object-fit:contain;}
 
 .catalogue-pages{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;font-size:.82rem}.catalogue-pages button{min-width:42px}.catalogue-pages button:disabled{opacity:.35;cursor:default}
+/* 0.4.0 · Hábitos: sesiones */
+.session-controls{margin:0 0 12px;font:11px monospace}.session-controls select,.zones select{font:11px monospace;padding:3px 4px;background:var(--panel);border:1px solid var(--line);color:var(--ink)}
+.zones{margin-top:14px;font-size:12px}.zones summary{cursor:pointer;font:11px monospace;text-transform:uppercase;color:var(--muted)}.zones table{margin-top:8px}
+.hbars{display:grid;grid-template-columns:72px minmax(0,1fr) minmax(0,1fr);gap:6px 10px;align-items:center;font:11px monospace}.hbars>small{color:var(--muted);text-transform:uppercase}
+.hbar{position:relative;height:18px;background:#bdbdb5}.hbar i{display:block;height:100%;background:#363630}.hbar.alt i{background:var(--accent)}.hbar em{position:absolute;right:3px;top:2px;font-style:normal;font-size:10px;color:var(--ink);background:var(--panel);padding:0 3px;line-height:14px}
+.hours{display:grid;gap:6px;font:10px monospace}.hours-row,.hours-axis{display:grid;grid-template-columns:30px minmax(0,1fr);gap:6px;align-items:end}
+.hours-cols{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;height:70px;align-items:end;border-bottom:1px solid var(--line)}.hours-cols i{display:block;background:#363630}.hours-row.weekend .hours-cols i{background:var(--accent)}
+.hours-axis div{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;color:var(--muted)}
+@media(max-width:650px){.hbars{grid-template-columns:58px minmax(0,1fr) minmax(0,1fr)}.hours-cols{height:56px}}
