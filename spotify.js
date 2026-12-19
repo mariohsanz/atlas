@@ -69,6 +69,8 @@ async function apiRequest(path,g){
  }
 }
 function api(path){const g=generation,k=JSON.stringify([g,path]);if(inflight.has(k)){metrics.sharedRequests++;return inflight.get(k);}const task=apiRequest(path,g);inflight.set(k,task);const done=()=>{if(inflight.get(k)===task)inflight.delete(k);};task.then(done,done);return task;}
+// Shared entry point for batched ID lookups (spotifyBatch.js): same queue, token and backoff.
+export function spotifyApi(path){return api(path);}
 const norm=s=>String(s||'').normalize('NFKC').trim().toLowerCase();
 const safe=s=>String(s).replace(/["\\]/g,' ');
 // Remove only recognized edition suffixes; retain meaningful title qualifiers.
